@@ -1,0 +1,963 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>连连看小游戏 - 在线版</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Arial Rounded MT Bold', 'Arial', sans-serif;
+        }
+        
+        body {
+            background: linear-gradient(135deg, #1a2980, #26d0ce);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+        
+        .game-container {
+            max-width: 1000px;
+            width: 100%;
+            background-color: rgba(255, 255, 255, 0.9);
+            border-radius: 20px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+            overflow: hidden;
+            padding: 20px;
+        }
+        
+        header {
+            text-align: center;
+            margin-bottom: 20px;
+        }
+        
+        h1 {
+            color: #2c3e50;
+            font-size: 2.5rem;
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.1);
+            margin-bottom: 10px;
+        }
+        
+        .game-info {
+            display: flex;
+            justify-content: space-between;
+            background: linear-gradient(to right, #3498db, #2ecc71);
+            color: white;
+            padding: 15px 25px;
+            border-radius: 12px;
+            margin-bottom: 20px;
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.2);
+        }
+        
+        .info-item {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+        
+        .info-label {
+            font-size: 0.9rem;
+            opacity: 0.9;
+        }
+        
+        .info-value {
+            font-size: 1.8rem;
+            font-weight: bold;
+        }
+        
+        .game-content {
+            display: flex;
+            gap: 20px;
+        }
+        
+        .game-board {
+            flex: 3;
+            background-color: #34495e;
+            border-radius: 12px;
+            padding: 15px;
+            box-shadow: inset 0 0 15px rgba(0, 0, 0, 0.5);
+        }
+        
+        .board-grid {
+            display: grid;
+            grid-template-columns: repeat(8, 1fr);
+            grid-template-rows: repeat(8, 1fr);
+            gap: 8px;
+        }
+        
+        .tile {
+            aspect-ratio: 1;
+            background-color: #2c3e50;
+            border-radius: 8px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 1.8rem;
+            cursor: pointer;
+            transition: all 0.2s;
+            box-shadow: 0 3px 5px rgba(0, 0, 0, 0.2);
+            user-select: none;
+        }
+        
+        .tile:hover {
+            transform: scale(1.05);
+            box-shadow: 0 5px 8px rgba(0, 0, 0, 0.3);
+        }
+        
+        .tile.selected {
+            background-color: #f1c40f;
+            transform: scale(1.05);
+            box-shadow: 0 0 15px #f1c40f;
+        }
+        
+        .tile.removed {
+            visibility: hidden;
+            background-color: transparent;
+            box-shadow: none;
+            cursor: default;
+        }
+        
+        .game-controls {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+        
+        .control-btn {
+            padding: 15px;
+            border: none;
+            border-radius: 10px;
+            font-size: 1.2rem;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s;
+            color: white;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+        }
+        
+        .control-btn:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 5px 10px rgba(0, 0, 0, 0.2);
+        }
+        
+        .control-btn:active {
+            transform: translateY(1px);
+        }
+        
+        #hint-btn {
+            background: linear-gradient(to right, #e74c3c, #c0392b);
+        }
+        
+        #shuffle-btn {
+            background: linear-gradient(to right, #9b59b6, #8e44ad);
+        }
+        
+        #restart-btn {
+            background: linear-gradient(to right, #3498db, #2980b9);
+        }
+        
+        .instructions {
+            background-color: #ecf0f1;
+            padding: 15px;
+            border-radius: 10px;
+            margin-top: 15px;
+        }
+        
+        .instructions h3 {
+            color: #2c3e50;
+            margin-bottom: 10px;
+        }
+        
+        .instructions ul {
+            padding-left: 20px;
+            color: #34495e;
+        }
+        
+        .instructions li {
+            margin-bottom: 8px;
+        }
+        
+        .connection-line {
+            position: absolute;
+            background-color: #f1c40f;
+            z-index: 100;
+            pointer-events: none;
+        }
+        
+        .connection-line.horizontal {
+            height: 6px;
+        }
+        
+        .connection-line.vertical {
+            width: 6px;
+        }
+        
+        @media (max-width: 900px) {
+            .game-content {
+                flex-direction: column;
+            }
+            
+            .board-grid {
+                grid-template-columns: repeat(8, 1fr);
+                grid-template-rows: repeat(8, 1fr);
+            }
+            
+            .tile {
+                font-size: 1.5rem;
+            }
+        }
+        
+        @media (max-width: 600px) {
+            .board-grid {
+                grid-template-columns: repeat(8, 1fr);
+                grid-template-rows: repeat(8, 1fr);
+                gap: 5px;
+            }
+            
+            .tile {
+                font-size: 1.2rem;
+            }
+            
+            .game-info {
+                flex-direction: column;
+                gap: 10px;
+            }
+            
+            h1 {
+                font-size: 2rem;
+            }
+        }
+        
+        .game-over {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.8);
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+        }
+        
+        .game-over-content {
+            background: linear-gradient(135deg, #1a2980, #26d0ce);
+            padding: 40px;
+            border-radius: 20px;
+            text-align: center;
+            color: white;
+            max-width: 500px;
+            width: 90%;
+            box-shadow: 0 15px 30px rgba(0, 0, 0, 0.5);
+        }
+        
+        .game-over h2 {
+            font-size: 3rem;
+            margin-bottom: 20px;
+        }
+        
+        .game-over p {
+            font-size: 1.5rem;
+            margin-bottom: 30px;
+        }
+        
+        #play-again-btn {
+            background: linear-gradient(to right, #2ecc71, #27ae60);
+            color: white;
+            border: none;
+            padding: 15px 30px;
+            font-size: 1.5rem;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        
+        #play-again-btn:hover {
+            transform: scale(1.05);
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.3);
+        }
+        
+        .share-link {
+            margin-top: 20px;
+            padding: 15px;
+            background: #f8f9fa;
+            border-radius: 10px;
+            text-align: center;
+        }
+        
+        .share-link h3 {
+            color: #2c3e50;
+            margin-bottom: 10px;
+        }
+        
+        .share-link input {
+            width: 100%;
+            padding: 10px;
+            border: 2px solid #3498db;
+            border-radius: 5px;
+            margin-bottom: 10px;
+            text-align: center;
+            font-size: 1rem;
+        }
+        
+        .share-btn {
+            background: linear-gradient(to right, #3498db, #2980b9);
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 1rem;
+            margin: 5px;
+        }
+    </style>
+</head>
+<body>
+    <div class="game-container">
+        <header>
+            <h1>🔗 在线连连看小游戏 🔗</h1>
+            <p style="color: #7f8c8d; margin-bottom: 5px;">无需下载，点击即玩！</p>
+        </header>
+        
+        <div class="game-info">
+            <div class="info-item">
+                <div class="info-label">时间</div>
+                <div class="info-value" id="timer">00:00</div>
+            </div>
+            <div class="info-item">
+                <div class="info-label">分数</div>
+                <div class="info-value" id="score">0</div>
+            </div>
+            <div class="info-item">
+                <div class="info-label">剩余</div>
+                <div class="info-value" id="remaining">32</div>
+            </div>
+        </div>
+        
+        <div class="game-content">
+            <div class="game-board">
+                <div class="board-grid" id="game-board">
+                    <!-- 游戏格子将通过JavaScript动态生成 -->
+                </div>
+            </div>
+            
+            <div class="game-controls">
+                <button class="control-btn" id="hint-btn">
+                    <span>💡</span> 提示
+                </button>
+                <button class="control-btn" id="shuffle-btn">
+                    <span>🔀</span> 重排
+                </button>
+                <button class="control-btn" id="restart-btn">
+                    <span>🔄</span> 重新开始
+                </button>
+                
+                <div class="instructions">
+                    <h3>🎮 游戏规则</h3>
+                    <ul>
+                        <li>点击两个相同图案的方块</li>
+                        <li>它们之间可以用≤2个拐角的直线连接</li>
+                        <li>成功连接即可消除方块并获得分数</li>
+                        <li>消除所有方块即可获胜</li>
+                    </ul>
+                </div>
+                
+                <div class="share-link">
+                    <h3>🌐 分享这个游戏</h3>
+                    <input type="text" id="game-url" value="https://link-up-game-free.com" readonly>
+                    <div>
+                        <button class="share-btn" onclick="copyGameUrl()">📋 复制链接</button>
+                        <button class="share-btn" onclick="shareGame()">📤 分享</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="game-over" id="game-over">
+        <div class="game-over-content">
+            <h2>🎉 恭喜！</h2>
+            <p>你成功完成了游戏！</p>
+            <p>用时: <span id="final-time">00:00</span></p>
+            <p>得分: <span id="final-score">0</span></p>
+            <button id="play-again-btn">再玩一次</button>
+            <p style="margin-top: 20px; font-size: 1rem;">分享给你的朋友一起玩吧！</p>
+        </div>
+    </div>
+
+    <script>
+        // 游戏配置
+        const config = {
+            rows: 8,
+            cols: 8,
+            tileTypes: ['🍎', '🍌', '🍇', '🍓', '🍒', '🍋', '🥝', '🍉', '🍊', '🍑', '🥭', '🍍'],
+            totalPairs: 32, // 总对数
+            hintDuration: 1000, // 提示持续时间(毫秒)
+            scorePerPair: 100, // 每对得分
+            timePenalty: 5, // 每次提示的时间惩罚(秒)
+        };
+
+        // 游戏状态
+        const gameState = {
+            board: [],
+            selectedTile: null,
+            score: 0,
+            time: 0,
+            timerInterval: null,
+            remainingPairs: config.totalPairs,
+            gameActive: true,
+            tiles: [],
+            connections: []
+        };
+
+        // DOM元素
+        const gameBoard = document.getElementById('game-board');
+        const timerElement = document.getElementById('timer');
+        const scoreElement = document.getElementById('score');
+        const remainingElement = document.getElementById('remaining');
+        const hintButton = document.getElementById('hint-btn');
+        const shuffleButton = document.getElementById('shuffle-btn');
+        const restartButton = document.getElementById('restart-btn');
+        const gameOverElement = document.getElementById('game-over');
+        const finalTimeElement = document.getElementById('final-time');
+        const finalScoreElement = document.getElementById('final-score');
+        const playAgainButton = document.getElementById('play-again-btn');
+        const gameUrlInput = document.getElementById('game-url');
+
+        // 设置当前页面URL
+        gameUrlInput.value = window.location.href;
+
+        // 初始化游戏
+        function initGame() {
+            resetGameState();
+            createBoard();
+            renderBoard();
+            startTimer();
+            updateUI();
+        }
+
+        // 重置游戏状态
+        function resetGameState() {
+            gameState.board = [];
+            gameState.selectedTile = null;
+            gameState.score = 0;
+            gameState.time = 0;
+            gameState.remainingPairs = config.totalPairs;
+            gameState.gameActive = true;
+            gameState.tiles = [];
+            gameState.connections = [];
+            
+            // 清除计时器
+            if (gameState.timerInterval) {
+                clearInterval(gameState.timerInterval);
+            }
+            
+            // 隐藏游戏结束界面
+            gameOverElement.style.display = 'none';
+            
+            // 清空游戏板
+            gameBoard.innerHTML = '';
+        }
+
+        // 创建游戏板
+        function createBoard() {
+            // 创建图案对
+            const pairs = [];
+            for (let i = 0; i < config.totalPairs; i++) {
+                const typeIndex = i % config.tileTypes.length;
+                pairs.push(config.tileTypes[typeIndex]);
+                pairs.push(config.tileTypes[typeIndex]);
+            }
+            
+            // 随机打乱图案
+            shuffleArray(pairs);
+            
+            // 创建二维数组
+            for (let row = 0; row < config.rows; row++) {
+                gameState.board[row] = [];
+                for (let col = 0; col < config.cols; col++) {
+                    const index = row * config.cols + col;
+                    gameState.board[row][col] = {
+                        type: pairs[index],
+                        removed: false,
+                        row: row,
+                        col: col
+                    };
+                }
+            }
+        }
+
+        // 渲染游戏板
+        function renderBoard() {
+            gameBoard.style.gridTemplateColumns = `repeat(${config.cols}, 1fr)`;
+            gameBoard.style.gridTemplateRows = `repeat(${config.rows}, 1fr)`;
+            
+            for (let row = 0; row < config.rows; row++) {
+                for (let col = 0; col < config.cols; col++) {
+                    const tile = gameState.board[row][col];
+                    const tileElement = document.createElement('div');
+                    tileElement.className = 'tile';
+                    tileElement.textContent = tile.type;
+                    tileElement.dataset.row = row;
+                    tileElement.dataset.col = col;
+                    
+                    if (tile.removed) {
+                        tileElement.classList.add('removed');
+                    }
+                    
+                    tileElement.addEventListener('click', () => handleTileClick(row, col));
+                    
+                    gameBoard.appendChild(tileElement);
+                    gameState.tiles.push(tileElement);
+                }
+            }
+        }
+
+        // 处理方块点击
+        function handleTileClick(row, col) {
+            if (!gameState.gameActive) return;
+            
+            const tile = gameState.board[row][col];
+            if (tile.removed) return;
+            
+            const tileElement = getTileElement(row, col);
+            
+            // 如果已经选中了这个方块，则取消选中
+            if (gameState.selectedTile && 
+                gameState.selectedTile.row === row && 
+                gameState.selectedTile.col === col) {
+                gameState.selectedTile.element.classList.remove('selected');
+                gameState.selectedTile = null;
+                return;
+            }
+            
+            // 如果没有选中任何方块，则选中当前方块
+            if (!gameState.selectedTile) {
+                tileElement.classList.add('selected');
+                gameState.selectedTile = {
+                    row: row,
+                    col: col,
+                    type: tile.type,
+                    element: tileElement
+                };
+                return;
+            }
+            
+            // 如果已经选中了一个方块，检查是否可以连接
+            const firstTile = gameState.selectedTile;
+            const secondTile = { row, col, type: tile.type };
+            
+            // 检查两个方块类型是否相同
+            if (firstTile.type !== secondTile.type) {
+                // 类型不同，取消选中第一个方块，选中当前方块
+                firstTile.element.classList.remove('selected');
+                tileElement.classList.add('selected');
+                gameState.selectedTile = {
+                    row: row,
+                    col: col,
+                    type: tile.type,
+                    element: tileElement
+                };
+                return;
+            }
+            
+            // 检查是否可以连接
+            const connectionPath = findConnection(firstTile, secondTile);
+            if (connectionPath) {
+                // 可以连接，消除方块
+                removeTiles(firstTile, secondTile, connectionPath);
+                gameState.selectedTile.element.classList.remove('selected');
+                gameState.selectedTile = null;
+                
+                // 更新分数和剩余对数
+                gameState.score += config.scorePerPair;
+                gameState.remainingPairs--;
+                updateUI();
+                
+                // 检查游戏是否结束
+                if (gameState.remainingPairs === 0) {
+                    endGame();
+                }
+            } else {
+                // 不能连接，取消选中第一个方块，选中当前方块
+                firstTile.element.classList.remove('selected');
+                tileElement.classList.add('selected');
+                gameState.selectedTile = {
+                    row: row,
+                    col: col,
+                    type: tile.type,
+                    element: tileElement
+                };
+            }
+        }
+
+        // 查找连接路径
+        function findConnection(tile1, tile2) {
+            // 检查直线连接
+            if (checkStraightConnection(tile1, tile2)) {
+                return [tile1, tile2];
+            }
+            
+            // 检查一个拐角连接
+            const oneCornerPath = findOneCornerConnection(tile1, tile2);
+            if (oneCornerPath) {
+                return oneCornerPath;
+            }
+            
+            // 检查两个拐角连接
+            const twoCornerPath = findTwoCornerConnection(tile1, tile2);
+            if (twoCornerPath) {
+                return twoCornerPath;
+            }
+            
+            return null;
+        }
+
+        // 检查直线连接
+        function checkStraightConnection(tile1, tile2) {
+            // 如果在同一行
+            if (tile1.row === tile2.row) {
+                const minCol = Math.min(tile1.col, tile2.col);
+                const maxCol = Math.max(tile1.col, tile2.col);
+                
+                for (let col = minCol + 1; col < maxCol; col++) {
+                    if (!gameState.board[tile1.row][col].removed) {
+                        return false;
+                    }
+                }
+                return true;
+            }
+            
+            // 如果在同一列
+            if (tile1.col === tile2.col) {
+                const minRow = Math.min(tile1.row, tile2.row);
+                const maxRow = Math.max(tile1.row, tile2.row);
+                
+                for (let row = minRow + 1; row < maxRow; row++) {
+                    if (!gameState.board[row][tile1.col].removed) {
+                        return false;
+                    }
+                }
+                return true;
+            }
+            
+            return false;
+        }
+
+        // 查找一个拐角连接
+        function findOneCornerConnection(tile1, tile2) {
+            // 检查可能的拐点
+            const corner1 = { row: tile1.row, col: tile2.col };
+            const corner2 = { row: tile2.row, col: tile1.col };
+            
+            // 检查拐点1
+            if (isPositionEmpty(corner1.row, corner1.col) &&
+                checkStraightConnection(tile1, corner1) &&
+                checkStraightConnection(corner1, tile2)) {
+                return [tile1, corner1, tile2];
+            }
+            
+            // 检查拐点2
+            if (isPositionEmpty(corner2.row, corner2.col) &&
+                checkStraightConnection(tile1, corner2) &&
+                checkStraightConnection(corner2, tile2)) {
+                return [tile1, corner2, tile2];
+            }
+            
+            return null;
+        }
+
+        // 查找两个拐角连接
+        function findTwoCornerConnection(tile1, tile2) {
+            // 检查所有可能的两个拐角路径
+            // 先水平后垂直
+            for (let col = 0; col < config.cols; col++) {
+                const corner1 = { row: tile1.row, col: col };
+                const corner2 = { row: tile2.row, col: col };
+                
+                if (col !== tile1.col && col !== tile2.col &&
+                    isPositionEmpty(corner1.row, corner1.col) &&
+                    isPositionEmpty(corner2.row, corner2.col) &&
+                    checkStraightConnection(tile1, corner1) &&
+                    checkStraightConnection(corner1, corner2) &&
+                    checkStraightConnection(corner2, tile2)) {
+                    return [tile1, corner1, corner2, tile2];
+                }
+            }
+            
+            // 先垂直后水平
+            for (let row = 0; row < config.rows; row++) {
+                const corner1 = { row: row, col: tile1.col };
+                const corner2 = { row: row, col: tile2.col };
+                
+                if (row !== tile1.row && row !== tile2.row &&
+                    isPositionEmpty(corner1.row, corner1.col) &&
+                    isPositionEmpty(corner2.row, corner2.col) &&
+                    checkStraightConnection(tile1, corner1) &&
+                    checkStraightConnection(corner1, corner2) &&
+                    checkStraightConnection(corner2, tile2)) {
+                    return [tile1, corner1, corner2, tile2];
+                }
+            }
+            
+            return null;
+        }
+
+        // 检查位置是否为空（已移除或不在游戏板内）
+        function isPositionEmpty(row, col) {
+            // 检查是否在游戏板范围内
+            if (row < 0 || row >= config.rows || col < 0 || col >= config.cols) {
+                return true;
+            }
+            
+            // 检查是否已移除
+            return gameState.board[row][col].removed;
+        }
+
+        // 移除方块
+        function removeTiles(tile1, tile2, path) {
+            // 标记为已移除
+            gameState.board[tile1.row][tile1.col].removed = true;
+            gameState.board[tile2.row][tile2.col].removed = true;
+            
+            // 更新UI
+            getTileElement(tile1.row, tile1.col).classList.add('removed');
+            getTileElement(tile2.row, tile2.col).classList.add('removed');
+            
+            // 显示连接线
+            drawConnectionLine(path);
+        }
+
+        // 绘制连接线
+        function drawConnectionLine(path) {
+            // 清除之前的连接线
+            gameState.connections.forEach(conn => conn.remove());
+            gameState.connections = [];
+            
+            // 绘制新的连接线
+            for (let i = 0; i < path.length - 1; i++) {
+                const point1 = path[i];
+                const point2 = path[i + 1];
+                
+                // 计算线段的起始位置和尺寸
+                const tileSize = gameBoard.offsetWidth / config.cols;
+                const boardRect = gameBoard.getBoundingClientRect();
+                
+                const x1 = point1.col * tileSize + tileSize / 2 + boardRect.left;
+                const y1 = point1.row * tileSize + tileSize / 2 + boardRect.top;
+                const x2 = point2.col * tileSize + tileSize / 2 + boardRect.left;
+                const y2 = point2.row * tileSize + tileSize / 2 + boardRect.top;
+                
+                // 创建连接线
+                const line = document.createElement('div');
+                line.className = 'connection-line';
+                
+                // 判断是水平线还是垂直线
+                if (point1.row === point2.row) {
+                    // 水平线
+                    line.classList.add('horizontal');
+                    line.style.width = `${Math.abs(x2 - x1)}px`;
+                    line.style.height = '6px';
+                    line.style.left = `${Math.min(x1, x2)}px`;
+                    line.style.top = `${y1 - 3}px`;
+                } else {
+                    // 垂直线
+                    line.classList.add('vertical');
+                    line.style.width = '6px';
+                    line.style.height = `${Math.abs(y2 - y1)}px`;
+                    line.style.left = `${x1 - 3}px`;
+                    line.style.top = `${Math.min(y1, y2)}px`;
+                }
+                
+                document.body.appendChild(line);
+                gameState.connections.push(line);
+                
+                // 1秒后移除连接线
+                setTimeout(() => {
+                    line.remove();
+                    const index = gameState.connections.indexOf(line);
+                    if (index !== -1) {
+                        gameState.connections.splice(index, 1);
+                    }
+                }, 500);
+            }
+        }
+
+        // 获取方块元素
+        function getTileElement(row, col) {
+            return document.querySelector(`.tile[data-row="${row}"][data-col="${col}"]`);
+        }
+
+        // 提示功能
+        function showHint() {
+            // 查找一对可以连接的方块
+            for (let i = 0; i < config.rows; i++) {
+                for (let j = 0; j < config.cols; j++) {
+                    const tile1 = gameState.board[i][j];
+                    if (tile1.removed) continue;
+                    
+                    for (let k = i; k < config.rows; k++) {
+                        for (let l = (k === i ? j + 1 : 0); l < config.cols; l++) {
+                            const tile2 = gameState.board[k][l];
+                            if (tile2.removed || tile1.type !== tile2.type) continue;
+                            
+                            const connectionPath = findConnection(
+                                { row: i, col: j, type: tile1.type },
+                                { row: k, col: l, type: tile2.type }
+                            );
+                            
+                            if (connectionPath) {
+                                // 高亮显示这对方块
+                                const tileElement1 = getTileElement(i, j);
+                                const tileElement2 = getTileElement(k, l);
+                                
+                                tileElement1.style.boxShadow = '0 0 20px #f1c40f';
+                                tileElement2.style.boxShadow = '0 0 20px #f1c40f';
+                                
+                                // 显示连接线
+                                drawConnectionLine(connectionPath);
+                                
+                                // 一段时间后取消高亮
+                                setTimeout(() => {
+                                    tileElement1.style.boxShadow = '';
+                                    tileElement2.style.boxShadow = '';
+                                }, config.hintDuration);
+                                
+                                // 增加时间惩罚
+                                gameState.time += config.timePenalty;
+                                updateTimer();
+                                return;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // 重排方块
+        function shuffleBoard() {
+            // 收集所有未移除的方块
+            const remainingTiles = [];
+            for (let row = 0; row < config.rows; row++) {
+                for (let col = 0; col < config.cols; col++) {
+                    if (!gameState.board[row][col].removed) {
+                        remainingTiles.push(gameState.board[row][col].type);
+                    }
+                }
+            }
+            
+            // 随机打乱
+            shuffleArray(remainingTiles);
+            
+            // 重新分配
+            let index = 0;
+            for (let row = 0; row < config.rows; row++) {
+                for (let col = 0; col < config.cols; col++) {
+                    if (!gameState.board[row][col].removed) {
+                        gameState.board[row][col].type = remainingTiles[index];
+                        index++;
+                    }
+                }
+            }
+            
+            // 重新渲染
+            renderUpdatedBoard();
+        }
+
+        // 渲染更新后的游戏板
+        function renderUpdatedBoard() {
+            for (let row = 0; row < config.rows; row++) {
+                for (let col = 0; col < config.cols; col++) {
+                    const tile = gameState.board[row][col];
+                    const tileElement = getTileElement(row, col);
+                    tileElement.textContent = tile.type;
+                }
+            }
+        }
+
+        // 开始计时器
+        function startTimer() {
+            gameState.timerInterval = setInterval(() => {
+                gameState.time++;
+                updateTimer();
+            }, 1000);
+        }
+
+        // 更新计时器显示
+        function updateTimer() {
+            const minutes = Math.floor(gameState.time / 60);
+            const seconds = gameState.time % 60;
+            timerElement.textContent = `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
+        }
+
+        // 更新UI
+        function updateUI() {
+            scoreElement.textContent = gameState.score;
+            remainingElement.textContent = gameState.remainingPairs;
+        }
+
+        // 结束游戏
+        function endGame() {
+            gameState.gameActive = false;
+            clearInterval(gameState.timerInterval);
+            
+            // 显示最终时间和分数
+            finalTimeElement.textContent = timerElement.textContent;
+            finalScoreElement.textContent = gameState.score;
+            
+            // 显示游戏结束界面
+            setTimeout(() => {
+                gameOverElement.style.display = 'flex';
+            }, 1000);
+        }
+
+        // 复制游戏链接
+        function copyGameUrl() {
+            gameUrlInput.select();
+            document.execCommand('copy');
+            alert('游戏链接已复制到剪贴板！🎮\n分享给你的朋友一起玩吧！');
+        }
+
+        // 分享游戏
+        function shareGame() {
+            if (navigator.share) {
+                navigator.share({
+                    title: '连连看小游戏',
+                    text: '快来玩这个有趣的在线连连看游戏！',
+                    url: window.location.href,
+                });
+            } else {
+                copyGameUrl();
+            }
+        }
+
+        // 工具函数：随机打乱数组
+        function shuffleArray(array) {
+            for (let i = array.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [array[i], array[j]] = [array[j], array[i]];
+            }
+            return array;
+        }
+
+        // 事件监听器
+        hintButton.addEventListener('click', showHint);
+        shuffleButton.addEventListener('click', shuffleBoard);
+        restartButton.addEventListener('click', initGame);
+        playAgainButton.addEventListener('click', initGame);
+
+        // 初始化游戏
+        window.addEventListener('DOMContentLoaded', initGame);
+    </script>
+</body>
+</html>
